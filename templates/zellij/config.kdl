@@ -13,7 +13,7 @@ keybinds clear-defaults=true {
         }
     }
     locked {
-        bind "Ctrl g" { TogglePaneFrames; SwitchToMode "Normal"; }
+        bind "Ctrl g" { SwitchToMode "Normal"; }
     }
     resize {
         bind "Ctrl n" { SwitchToMode "Normal"; }
@@ -121,8 +121,8 @@ keybinds clear-defaults=true {
     }
     session {
         bind "Ctrl s" { SwitchToMode "Normal"; }
-        bind "[" { FocusGuestSession; SwitchToMode "Normal"; }
-        bind "]" { FocusHostSession; SwitchToMode "Normal"; }
+        bind "]" { FocusGuestSession; SwitchToMode "Normal"; }
+        bind "[" { FocusHostSession; SwitchToMode "Normal"; }
         bind "f" { ToggleHostFullscreen; SwitchToMode "Normal"; }
         // bind "Ctrl s" { SwitchToMode "Scroll"; }
         bind "d" { Detach; }
@@ -193,7 +193,7 @@ keybinds clear-defaults=true {
         bind "x" { CloseFocus; SwitchToMode "Normal"; }
     }
     shared_except "locked" {
-        bind "Ctrl g" { TogglePaneFrames; SwitchToMode "Locked"; }
+        bind "Ctrl g" { SwitchToMode "Locked"; }
         bind "Ctrl q" { Quit; }
         bind "Alt `" { ToggleFloatingPanes; }
         bind "Alt t" { NewPane; }
