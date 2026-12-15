@@ -177,34 +177,54 @@ else
     echo "npm is already installed"
 fi
 
-# Zellij -- pinned to match the zellij-tile version portal is built against
-# (keep in sync with zellij-portal's Cargo.toml). Installed from crates.io into
-# ~/.cargo/bin (already on PATH); version-checked so a mismatched binary gets
-# replaced. Runtime version must equal the plugin's API version or GetSessionList
-# panics the plugin (see zellij 0.44.2 changelog, which fixed that host command).
-ZELLIJ_VERSION="0.44.3"
-current_zellij=""
-command -v zellij >/dev/null 2>&1 && current_zellij="$(zellij --version | awk '{print $2}')"
-if [ "$current_zellij" != "$ZELLIJ_VERSION" ]; then
-    echo "Installing Zellij $ZELLIJ_VERSION"
-    cargo install --locked --version "$ZELLIJ_VERSION" zellij
-    echo "Installed Zellij $ZELLIJ_VERSION successfully"
-else
-    echo "Zellij $ZELLIJ_VERSION is already installed"
-fi
+# Keep the Zellij runtime and Portal's zellij-tile dependency on the same version.
+ZELLIJ_VERSION="0.46.1"
+(
+    portal_dir="$HOME/.local/share/zellij/plugins"
+    portal_stamp="$portal_dir/portal.zellij-version"
+    portal_version=""
+    if [ -f "$portal_stamp" ]; then
+        IFS= read -r portal_version < "$portal_stamp" || true
+    fi
 
-# portal (zellij project session switcher, WASM plugin) -- built from
-# source with the wasm32-wasip1 target. Installed to ~/.local/share/zellij/plugins
-# (NOT ~/.config/zellij/plugins, which is a dotbot symlink that would be clobbered
-# on first link) and referenced from there in zellij/config.kdl.
-if [ ! -f "$HOME/.local/share/zellij/plugins/portal.wasm" ]; then
-    echo "Installing portal"
-    rustup target add wasm32-wasip1
-    portal_tmp="$(mktemp -d)"
-    git clone --depth 1 https://github.com/alexlu07/zellij-portal.git "$portal_tmp"
-    make -C "$portal_tmp" install PLUGIN_DIR="$HOME/.local/share/zellij/plugins"
-    rm -rf "$portal_tmp"
-    echo "Installed portal successfully"
-else
-    echo "portal is already installed"
-fi
+    portal_stage=""
+    if [ ! -f "$portal_dir/portal.wasm" ] || [ "$portal_version" != "$ZELLIJ_VERSION" ]; then
+        echo "Building Portal for Zellij $ZELLIJ_VERSION"
+        mkdir -p "$portal_dir"
+        portal_stage="$(mktemp -d "$portal_dir/.portal.XXXXXX")"
+        trap 'rm -rf "$portal_stage"' EXIT
+        portal_source="${PORTAL_SOURCE_DIR:-$portal_stage/source}"
+        if [ -z "${PORTAL_SOURCE_DIR:-}" ]; then
+            git clone --depth 1 https://github.com/alexlu07/zellij-portal.git "$portal_source"
+        fi
+        portal_api="$(
+            cd "$portal_source"
+            cargo tree --prefix none --depth 1 --edges normal --color never |
+                awk '$1 == "zellij-tile" { print substr($2, 2) }'
+        )"
+        if [ "$portal_api" != "$ZELLIJ_VERSION" ]; then
+            echo "Portal must use zellij-tile $ZELLIJ_VERSION. Set PORTAL_SOURCE_DIR to a matching checkout." >&2
+            exit 1
+        fi
+        rustup target add wasm32-wasip1
+        make -C "$portal_source" install PLUGIN_DIR="$portal_stage"
+        printf '%s\n' "$ZELLIJ_VERSION" > "$portal_stage/portal.zellij-version"
+    fi
+
+    current_zellij=""
+    if command -v zellij >/dev/null 2>&1; then
+        current_zellij="$(zellij --version | awk '{print $2}')"
+    fi
+    if [ "$current_zellij" != "$ZELLIJ_VERSION" ]; then
+        echo "Installing Zellij $ZELLIJ_VERSION"
+        cargo binstall --no-confirm --strategies crate-meta-data --version "$ZELLIJ_VERSION" zellij
+    else
+        echo "Zellij $ZELLIJ_VERSION is already installed"
+    fi
+
+    if [ -n "$portal_stage" ]; then
+        mv -f "$portal_stage/portal.wasm" "$portal_dir/portal.wasm"
+        mv -f "$portal_stage/portal.zellij-version" "$portal_stamp"
+        echo "Installed Portal for Zellij $ZELLIJ_VERSION"
+    fi
+)

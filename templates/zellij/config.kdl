@@ -121,6 +121,9 @@ keybinds clear-defaults=true {
     }
     session {
         bind "Ctrl s" { SwitchToMode "Normal"; }
+        bind "[" { FocusGuestSession; SwitchToMode "Normal"; }
+        bind "]" { FocusHostSession; SwitchToMode "Normal"; }
+        bind "f" { ToggleHostFullscreen; SwitchToMode "Normal"; }
         // bind "Ctrl s" { SwitchToMode "Scroll"; }
         bind "d" { Detach; }
         bind "w" {
@@ -373,6 +376,10 @@ theme "sakura"
 // (Requires restart)
 //
 default_layout "layout"
+
+// Keep full pane borders and prompt when an SSH pane starts its own Zellij.
+pane_frame_style "full"
+nested_session_handling "ask"
 
 // Choose the mode that zellij uses when starting up.
 // Default: normal
