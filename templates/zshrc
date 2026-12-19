@@ -353,13 +353,10 @@ sdk() {
 # sessions overflow it ("IPC socket path is too long"). A short dir fixes it.
 export ZELLIJ_SOCKET_DIR=/tmp/zellij
 
-# Auto attach to zellij if not already inside one
-if [ "$TERM_PROGRAM" != "vscode" ]; then
-    if command -v zellij &>/dev/null; then
-        if [ -z "$ZELLIJ" ]; then
-            zellij attach main || zellij
-        fi
-    fi
+# Auto-attach only when the shell has a terminal.
+if [[ -t 0 && -t 1 && "$TERM_PROGRAM" != vscode && -z "$ZELLIJ" ]] &&
+    command -v zellij &>/dev/null; then
+    zellij attach --create main
 fi
 
 #====== NO_SUDO ======
