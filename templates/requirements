@@ -180,22 +180,37 @@ fi
 # Keep the Zellij runtime and Portal's zellij-tile dependency on the same version.
 ZELLIJ_VERSION="0.46.1"
 (
+    portal_repo="https://github.com/alexlu07/zellij-portal.git"
     portal_dir="$HOME/.local/share/zellij/plugins"
     portal_stamp="$portal_dir/portal.zellij-version"
+    portal_commit_stamp="$portal_dir/portal.commit"
     portal_version=""
     if [ -f "$portal_stamp" ]; then
         IFS= read -r portal_version < "$portal_stamp" || true
     fi
+    installed_commit=""
+    if [ -f "$portal_commit_stamp" ]; then
+        IFS= read -r installed_commit < "$portal_commit_stamp" || true
+    fi
+
+    portal_commit="local"
+    if [ -z "${PORTAL_SOURCE_DIR:-}" ]; then
+        portal_commit="$(git ls-remote --exit-code "$portal_repo" refs/heads/main)"
+        portal_commit="${portal_commit%%[[:space:]]*}"
+    fi
 
     portal_stage=""
-    if [ ! -f "$portal_dir/portal.wasm" ] || [ "$portal_version" != "$ZELLIJ_VERSION" ]; then
+    # A local override may include uncommitted changes, so always rebuild it.
+    if [ -n "${PORTAL_SOURCE_DIR:-}" ] || [ ! -f "$portal_dir/portal.wasm" ] ||
+        [ "$portal_version" != "$ZELLIJ_VERSION" ] || [ "$installed_commit" != "$portal_commit" ]; then
         echo "Building Portal for Zellij $ZELLIJ_VERSION"
         mkdir -p "$portal_dir"
         portal_stage="$(mktemp -d "$portal_dir/.portal.XXXXXX")"
         trap 'rm -rf "$portal_stage"' EXIT
         portal_source="${PORTAL_SOURCE_DIR:-$portal_stage/source}"
         if [ -z "${PORTAL_SOURCE_DIR:-}" ]; then
-            git clone --depth 1 https://github.com/alexlu07/zellij-portal.git "$portal_source"
+            git clone --depth 1 --branch main "$portal_repo" "$portal_source"
+            portal_commit="$(git -C "$portal_source" rev-parse HEAD)"
         fi
         portal_api="$(
             cd "$portal_source"
@@ -209,6 +224,7 @@ ZELLIJ_VERSION="0.46.1"
         rustup target add wasm32-wasip1
         make -C "$portal_source" install PLUGIN_DIR="$portal_stage"
         printf '%s\n' "$ZELLIJ_VERSION" > "$portal_stage/portal.zellij-version"
+        printf '%s\n' "$portal_commit" > "$portal_stage/portal.commit"
     fi
 
     current_zellij=""
@@ -225,6 +241,7 @@ ZELLIJ_VERSION="0.46.1"
     if [ -n "$portal_stage" ]; then
         mv -f "$portal_stage/portal.wasm" "$portal_dir/portal.wasm"
         mv -f "$portal_stage/portal.zellij-version" "$portal_stamp"
+        mv -f "$portal_stage/portal.commit" "$portal_commit_stamp"
         echo "Installed Portal for Zellij $ZELLIJ_VERSION"
     fi
 )
