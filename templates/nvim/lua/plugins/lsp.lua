@@ -115,6 +115,34 @@ local servers = {
   ty = {
     -- Prefer the uv workspace root over a member's pyproject.toml.
     root_markers = { 'uv.lock', 'ty.toml', 'pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', '.git' },
+    cmd = function(dispatchers, config)
+      local env = vim.tbl_extend('force', {}, config.cmd_env or {})
+      local venv = config.root_dir and vim.fs.find(function(name, path)
+        return name == '.venv' and vim.fn.executable(vim.fs.joinpath(path, name, 'bin', 'python')) == 1
+      end, { path = config.root_dir, upward = true })[1]
+      if venv then
+        env.VIRTUAL_ENV = venv
+
+        -- setuptools editable installs can use import hooks that static analysis
+        -- cannot follow. Read their metadata to find flat and src layouts.
+        local paths = {}
+        for _, metadata in ipairs(vim.fn.globpath(venv, 'lib/python*/site-packages/*.dist-info/direct_url.json', false, true)) do
+          local ok, info = pcall(function() return vim.json.decode(table.concat(vim.fn.readfile(metadata), '\n')) end)
+          if ok and type(info) == 'table' and type(info.dir_info) == 'table' and info.dir_info.editable and type(info.url) == 'string' and vim.startswith(info.url, 'file://') then
+            local source = vim.uri_to_fname(info.url)
+            if vim.fn.isdirectory(source) == 1 then table.insert(paths, source) end
+            local src = vim.fs.joinpath(source, 'src')
+            if vim.fn.isdirectory(src) == 1 then table.insert(paths, src) end
+          end
+        end
+
+        local pythonpath = env.PYTHONPATH or vim.env.PYTHONPATH
+        if pythonpath and pythonpath ~= '' then table.insert(paths, pythonpath) end
+        if #paths > 0 then env.PYTHONPATH = table.concat(paths, ':') end
+      end
+
+      return vim.lsp.rpc.start({ 'ty', 'server' }, dispatchers, { cwd = config.cmd_cwd or config.root_dir, env = env, detached = config.detached })
+    end,
   },
   rust_analyzer = {},
   ts_ls = {},
