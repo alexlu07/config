@@ -111,7 +111,21 @@ vim.api.nvim_create_autocmd('LspAttach', {
 local servers = {
   clangd = {},
   gopls = {},
-  pyright = {},
+  -- uv projects keep their interpreter and dependencies in .venv.
+  pyright = {
+    before_init = function(_, config)
+      if not config.root_dir or config.settings.python.pythonPath then return end
+
+      -- Search parent directories as well for uv workspace members.
+      local venv = vim.fs.find(function(name, path)
+        return name == '.venv' and vim.fn.executable(vim.fs.joinpath(path, name, 'bin', 'python')) == 1
+      end, { path = config.root_dir, upward = true, type = 'directory' })[1]
+
+      if venv then
+        config.settings.python.pythonPath = vim.fs.joinpath(venv, 'bin', 'python')
+      end
+    end,
+  },
   rust_analyzer = {},
   ts_ls = {},
   jdtls = {},
