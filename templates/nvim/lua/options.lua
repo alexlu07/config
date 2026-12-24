@@ -21,11 +21,11 @@ vim.o.mouse = 'a'
 -- Don't show the mode, since it's already in the status line
 vim.o.showmode = false
 
--- Sync clipboard between OS and Neovim.
---  Schedule the setting after `UiEnter` because it can increase startup-time.
---  Remove this option if you want your OS clipboard to remain independent.
---  See `:help 'clipboard'`
--- vim.schedule(function() vim.o.clipboard = 'unnamedplus' end)
+-- Route clipboard yanks through the terminal in Zellij and over SSH.
+-- Zellij panes may lack SSH variables when attaching to an existing session.
+if vim.g.clipboard == nil and (vim.env.ZELLIJ or vim.env.SSH_CONNECTION or vim.env.SSH_TTY) then
+  vim.g.clipboard = 'osc52'
+end
 
 -- Enable break indent
 vim.o.breakindent = true
